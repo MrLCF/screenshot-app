@@ -1,0 +1,67 @@
+name: "CodeQL SAST Scan"
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  schedule:
+    - cron: '0 6 * * 1' # Weekly Monday 6AM UTC
+
+jobs:
+  analyze-swift:
+    name: Analyze Swift
+    runs-on: macos-latest  # Required — Swift + AppKit + ScreenCaptureKit need macOS + Xcode
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: swift
+
+      # Autobuild won't work — no .xcodeproj/.xcworkspace.
+      # Compile via swiftc directly, matching the build script exactly.
+      - name: Manual Build
+        run: |
+          swiftc swift_src/main.swift \
+            -o screenshot_app \
+            -framework Cocoa \
+            -framework ScreenCaptureKit \
+            -framework PDFKit
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:swift"
+
+  analyze-python:
+    name: Analyze Python
+    runs-on: ubuntu-latest  # Python doesn't need macOS
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: python
+
+      - name: Autobuild
+        uses: github/codeql-action/autobuild@v3
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:python"
