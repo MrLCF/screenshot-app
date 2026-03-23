@@ -1,0 +1,22 @@
+# SwiftLint configuration for Screenshot App
+# Docs: https://github.com/realm/SwiftLint
+
+included:
+  - swift_src
+
+disabled_rules:
+  - trailing_whitespace       # not meaningful in this codebase
+  - line_length               # single-file app — long lines are fine for readability
+
+opt_in_rules:
+  - force_unwrapping          # flag any remaining ! force-unwraps
+  - force_try                 # flag try!
+  - empty_count               # prefer .isEmpty over .count == 0
+  - closure_spacing
+  - overridden_super_call
+
+force_unwrapping:
+  severity: warning
+
+force_try:
+  severity: error

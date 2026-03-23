@@ -236,8 +236,9 @@ class IconView: NSView {
             alert.informativeText = "Screen Recording permission was reset. Please re-enable it in System Settings."
             alert.addButton(withTitle: "Open System Settings")
             alert.addButton(withTitle: "Cancel")
-            if alert.runModal() == .alertFirstButtonReturn {
-                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+            if alert.runModal() == .alertFirstButtonReturn,
+               let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+                NSWorkspace.shared.open(settingsURL)
             }
         } else {
             alert.informativeText = error.localizedDescription
@@ -331,11 +332,7 @@ class IconView: NSView {
         savePanel.nameFieldStringValue   = "screenshots_\(ts)"
         savePanel.directoryURL           = documentsURL
         savePanel.canCreateDirectories   = true
-        if #available(macOS 12.0, *) {
-            savePanel.allowedContentTypes = [.pdf]
-        } else {
-            savePanel.allowedFileTypes = ["pdf"]
-        }
+        savePanel.allowedContentTypes = [.pdf]  // macOS 12+ (min target is 13.0)
 
         guard savePanel.runModal() == .OK, let pdfURL = savePanel.url else { return }
 

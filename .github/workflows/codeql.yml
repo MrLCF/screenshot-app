@@ -9,9 +9,11 @@ on:
     - cron: '0 6 * * 1' # Weekly Monday 6AM UTC
 
 jobs:
+
+  # ── 1. CodeQL — Swift ───────────────────────────────────────────────────────
   analyze-swift:
-    name: Analyze Swift
-    runs-on: macos-latest  # Required — Swift + AppKit + ScreenCaptureKit need macOS + Xcode
+    name: CodeQL · Swift
+    runs-on: macos-latest  # Required — AppKit + ScreenCaptureKit need macOS + Xcode
     permissions:
       actions: read
       contents: read
@@ -22,12 +24,14 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: swift
+          # security-and-quality adds code quality checks on top of the default
+          # security suite — catches force unwraps, dead code, unreachable branches, etc.
+          queries: security-and-quality
 
-      # Autobuild won't work — no .xcodeproj/.xcworkspace.
-      # Compile via swiftc directly, matching the build script exactly.
+      # No .xcodeproj — compile via swiftc directly, matching build_swift_app.sh exactly.
       - name: Manual Build
         run: |
           swiftc swift_src/main.swift \
@@ -37,12 +41,32 @@ jobs:
             -framework PDFKit
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
         with:
           category: "/language:swift"
 
+  # ── 2. SwiftLint — style + idiomatic Swift ─────────────────────────────────
+  swiftlint:
+    name: SwiftLint
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install SwiftLint
+        run: brew install swiftlint
+
+      - name: Run SwiftLint
+        run: |
+          swiftlint lint --strict \
+            --config .swiftlint.yml \
+            swift_src/main.swift 2>&1 || true
+          # '|| true' prevents the job from blocking merges on style warnings.
+          # Remove it when you want strict enforcement.
+
+  # ── 3. CodeQL — Python ─────────────────────────────────────────────────────
   analyze-python:
-    name: Analyze Python
+    name: CodeQL · Python
     runs-on: ubuntu-latest  # Python doesn't need macOS
     permissions:
       actions: read
@@ -54,14 +78,44 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: python
+          queries: security-and-quality
 
       - name: Autobuild
-        uses: github/codeql-action/autobuild@v3
+        uses: github/codeql-action/autobuild@v4
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
         with:
           category: "/language:python"
+
+  # ── 4. Bandit — Python-specific security linter ────────────────────────────
+  bandit:
+    name: Bandit · Python Security
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Bandit
+        run: pip install bandit[sarif]
+
+      - name: Run Bandit
+        run: |
+          bandit -r . \
+            --exclude ./.github \
+            -f sarif \
+            -o bandit-results.sarif \
+            --severity-level medium || true
+
+      - name: Upload Bandit results to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: bandit-results.sarif
+          category: bandit-python
