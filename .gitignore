@@ -1,0 +1,6 @@
+build/
+*.icns
+__pycache__/
+*.pyc
+.DS_Store
+Screenshot App.app/
